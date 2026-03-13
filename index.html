@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Instagram Feed Sync</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <h1>Instagram Feed Preview</h1>
+      <div class="controls">
+        <label for="startDate">Start date</label>
+        <input type="date" id="startDate" />
+        <button id="saveBtn">Save order + sync dates</button>
+      </div>
+    </div>
+
+    <div id="grid" class="grid"></div>
+    <p id="status" class="status"></p>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,118 @@
+const grid = document.getElementById("grid");
+const saveBtn = document.getElementById("saveBtn");
+const statusEl = document.getElementById("status");
+const startDateInput = document.getElementById("startDate");
+
+let posts = [];
+let draggedId = null;
+
+function todayLocal() {
+  const d = new Date();
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+startDateInput.value = todayLocal();
+
+async function loadPosts() {
+  statusEl.textContent = "Loading posts...";
+  const res = await fetch("/.netlify/functions/get-posts");
+  const data = await res.json();
+  posts = data.posts || [];
+  renderPosts();
+  statusEl.textContent = "";
+}
+
+function renderPosts() {
+  grid.innerHTML = "";
+
+  posts.forEach((post) => {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.draggable = true;
+    card.dataset.id = post.id;
+
+    const imageMarkup = post.imageUrl
+      ? `<img src="${post.imageUrl}" alt="${post.name || ""}" />`
+      : `<div style="aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;background:#eee;">No image</div>`;
+
+    card.innerHTML = `
+      ${imageMarkup}
+      <div class="meta">
+        <strong>${post.name || "Untitled"}</strong><br />
+        Current date: ${post.postDate || "None"}<br />
+        Order: ${post.feedOrder ?? ""}
+      </div>
+    `;
+
+    card.addEventListener("dragstart", () => {
+      draggedId = post.id;
+      card.classList.add("dragging");
+    });
+
+    card.addEventListener("dragend", () => {
+      card.classList.remove("dragging");
+    });
+
+    card.addEventListener("dragover", (e) => {
+      e.preventDefault();
+    });
+
+    card.addEventListener("drop", (e) => {
+      e.preventDefault();
+      const targetId = post.id;
+      reorderPosts(draggedId, targetId);
+    });
+
+    grid.appendChild(card);
+  });
+}
+
+function reorderPosts(draggedId, targetId) {
+  if (!draggedId || draggedId === targetId) return;
+
+  const draggedIndex = posts.findIndex((p) => p.id === draggedId);
+  const targetIndex = posts.findIndex((p) => p.id === targetId);
+
+  const [draggedItem] = posts.splice(draggedIndex, 1);
+  posts.splice(targetIndex, 0, draggedItem);
+
+  posts = posts.map((post, index) => ({
+    ...post,
+    feedOrder: index + 1
+  }));
+
+  renderPosts();
+}
+
+saveBtn.addEventListener("click", async () => {
+  const startDate = startDateInput.value;
+  statusEl.textContent = "Saving...";
+
+  const res = await fetch("/.netlify/functions/update-order", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      startDate,
+      posts: posts.map((p, index) => ({
+        id: p.id,
+        feedOrder: index + 1
+      }))
+    })
+  });
+
+  const data = await res.json();
+
+  if (data.ok) {
+    statusEl.textContent = "Saved. Dates synced to Notion.";
+    await loadPosts();
+  } else {
+    statusEl.textContent = `Error: ${data.error || "Something went wrong"}`;
+  }
+});
+
+loadPosts();
